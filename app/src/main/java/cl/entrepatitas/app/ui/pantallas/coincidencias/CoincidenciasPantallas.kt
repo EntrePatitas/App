@@ -53,6 +53,7 @@ import cl.entrepatitas.app.domain.modelo.EstadoContacto
 import cl.entrepatitas.app.domain.modelo.Reporte
 import cl.entrepatitas.app.domain.modelo.RolCoincidencia
 import cl.entrepatitas.app.domain.util.FormatoFecha
+import cl.entrepatitas.app.ui.componentes.AlVolver
 import cl.entrepatitas.app.ui.componentes.AvisoLinea
 import cl.entrepatitas.app.ui.componentes.BarraSuperior
 import cl.entrepatitas.app.ui.componentes.BotonContorno
@@ -79,6 +80,7 @@ private fun nombreDe(c: Coincidencia, perdida: Reporte?): String =
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun CoincidenciasPantalla(alAbrir: (String) -> Unit, vm: CoincidenciasViewModel = koinViewModel()) {
+    AlVolver { vm.cargar(silencioso = true) }
     val e by vm.estado.collectAsStateWithLifecycle()
     Scaffold(topBar = { BarraSuperior("Coincidencias") }) { relleno ->
         when {

@@ -82,6 +82,7 @@ import cl.entrepatitas.app.domain.modelo.FiltrosBusqueda
 import cl.entrepatitas.app.domain.modelo.Reporte
 import cl.entrepatitas.app.domain.util.FormatoFecha
 import cl.entrepatitas.app.domain.util.Haversine
+import cl.entrepatitas.app.ui.componentes.AlVolver
 import cl.entrepatitas.app.ui.componentes.BotonContorno
 import cl.entrepatitas.app.ui.componentes.BotonPrincipal
 import cl.entrepatitas.app.ui.componentes.ChipOpcion
@@ -106,6 +107,7 @@ fun MapaPantalla(
     alPublicar: () -> Unit,
     vm: MapaViewModel = koinViewModel(),
 ) {
+    AlVolver { vm.refrescar() }
     val e by vm.estado.collectAsStateWithLifecycle()
     val mapa = rememberEstadoMapa(e.centroBusqueda, 14.0)
     val alcance = rememberCoroutineScope()

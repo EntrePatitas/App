@@ -49,6 +49,7 @@ import cl.entrepatitas.app.domain.modelo.EstadoReporte
 import cl.entrepatitas.app.domain.modelo.Reporte
 import cl.entrepatitas.app.domain.modelo.Rol
 import cl.entrepatitas.app.domain.util.FormatoFecha
+import cl.entrepatitas.app.ui.componentes.AlVolver
 import cl.entrepatitas.app.ui.componentes.Avatar
 import cl.entrepatitas.app.ui.componentes.BarraSuperior
 import cl.entrepatitas.app.ui.componentes.BotonTexto
@@ -74,6 +75,7 @@ fun PerfilPantalla(
     alCuentaCambiada: () -> Unit,
     vm: PerfilViewModel = koinViewModel(),
 ) {
+    AlVolver { vm.cargar() }
     val e by vm.estado.collectAsStateWithLifecycle()
     val tema by vm.tema.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }

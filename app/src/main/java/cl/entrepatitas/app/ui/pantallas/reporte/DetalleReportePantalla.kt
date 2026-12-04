@@ -59,6 +59,7 @@ import cl.entrepatitas.app.domain.modelo.MotivoDenuncia
 import cl.entrepatitas.app.domain.modelo.Reporte
 import cl.entrepatitas.app.domain.util.FormatoFecha
 import cl.entrepatitas.app.domain.util.Haversine
+import cl.entrepatitas.app.ui.componentes.AlVolver
 import cl.entrepatitas.app.ui.componentes.AvisoLinea
 import cl.entrepatitas.app.ui.componentes.BotonContorno
 import cl.entrepatitas.app.ui.componentes.BotonPrincipal
@@ -87,6 +88,7 @@ fun DetalleReportePantalla(
     alResponder: (String) -> Unit,
     vm: DetalleReporteViewModel = koinViewModel(key = "reporte-$id") { parametersOf(id) },
 ) {
+    AlVolver { vm.cargar() }
     val e by vm.estado.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }
     var dialogo by rememberSaveable { mutableStateOf<String?>(null) }

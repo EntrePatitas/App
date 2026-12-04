@@ -217,7 +217,9 @@ Deno.serve(async (req) => {
     }
     return Response.json({ ok: true, evento: evento.tipo, resultado });
   } catch (e) {
-    console.error("notificar-coincidencia", e);
-    return Response.json({ ok: false, error: String(e) }, { status: 500 });
+    // Los errores de PostgREST son objetos planos: se serializan para que el registro sirva.
+    const detalle = e instanceof Error ? e.message : JSON.stringify(e);
+    console.error("notificar-coincidencia", detalle);
+    return Response.json({ ok: false, error: detalle }, { status: 500 });
   }
 });

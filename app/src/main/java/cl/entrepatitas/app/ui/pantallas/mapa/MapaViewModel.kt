@@ -61,10 +61,15 @@ class MapaViewModel(
         }
     }
 
-    fun buscar(centro: Coordenada = _estado.value.centroBusqueda) {
+    /** Vuelve a consultar la zona actual sin mostrar el indicador de carga (al volver al mapa). */
+    fun refrescar() {
+        if (!_estado.value.primeraCarga) buscar(silencioso = true)
+    }
+
+    fun buscar(centro: Coordenada = _estado.value.centroBusqueda, silencioso: Boolean = false) {
         busqueda?.cancel()
         busqueda = viewModelScope.launch {
-            _estado.update { it.copy(cargando = true, error = null, centroBusqueda = centro) }
+            _estado.update { it.copy(cargando = !silencioso, error = null, centroBusqueda = centro) }
             try {
                 val lista = buscarReportes(centro, _estado.value.filtros)
                 _estado.update { e ->

@@ -37,6 +37,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -432,5 +434,20 @@ fun EtiquetaCampo(texto: String, modifier: Modifier = Modifier, opcional: Boolea
     Row(modifier.padding(top = 16.dp, bottom = 4.dp)) {
         Text(texto, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         if (opcional) Text("  (opcional)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+/**
+ * Ejecuta [accion] cada vez que la pantalla vuelve a primer plano (al regresar de otra
+ * pantalla, cambiar de pestaña o reabrir la app), pero no la primera vez: la carga
+ * inicial ya la hace el ViewModel.
+ */
+@Composable
+fun AlVolver(accion: () -> Unit) {
+    var primera by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (primera) primera = false else accion()
+        onPauseOrDispose { }
     }
 }

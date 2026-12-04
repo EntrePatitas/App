@@ -54,6 +54,7 @@ import cl.entrepatitas.app.domain.modelo.Reporte
 import cl.entrepatitas.app.domain.repositorio.AdminRepository
 import cl.entrepatitas.app.domain.repositorio.ReporteRepository
 import cl.entrepatitas.app.domain.util.FormatoFecha
+import cl.entrepatitas.app.ui.componentes.AlVolver
 import cl.entrepatitas.app.ui.componentes.BarraSuperior
 import cl.entrepatitas.app.ui.componentes.BotonContorno
 import cl.entrepatitas.app.ui.componentes.BotonPrincipal
@@ -101,7 +102,7 @@ class DenunciasViewModel(private val admin: AdminRepository, private val reporte
     init { cargar() }
 
     fun cargar() = viewModelScope.launch {
-        _estado.update { it.copy(cargando = true, error = null) }
+        _estado.update { it.copy(cargando = it.lista.isEmpty(), error = null) }
         try {
             val lista = admin.denunciasPendientes()
             val mapa = reportes.obtenerVarios(lista.map { it.reporteId }).associateBy { it.id }
@@ -135,6 +136,7 @@ class DenunciasViewModel(private val admin: AdminRepository, private val reporte
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DenunciasPantalla(alVolver: () -> Unit, alRevisar: (String) -> Unit, vm: DenunciasViewModel = koinViewModel()) {
+    AlVolver { vm.cargar() }
     val e by vm.estado.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.cargar() }
     Scaffold(topBar = { BarraSuperior("Denuncias", alVolver) }) { relleno ->

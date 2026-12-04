@@ -63,6 +63,7 @@ import cl.entrepatitas.app.domain.modelo.Conversacion
 import cl.entrepatitas.app.domain.modelo.RolCoincidencia
 import cl.entrepatitas.app.domain.util.FormatoFecha
 import cl.entrepatitas.app.notificaciones.Notificaciones
+import cl.entrepatitas.app.ui.componentes.AlVolver
 import cl.entrepatitas.app.ui.componentes.AvisoLinea
 import cl.entrepatitas.app.ui.componentes.BarraSuperior
 import cl.entrepatitas.app.ui.componentes.Cargando
@@ -81,6 +82,7 @@ import org.koin.core.parameter.parametersOf
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatsPantalla(alAbrir: (String) -> Unit, vm: ChatsViewModel = koinViewModel()) {
+    AlVolver { vm.cargar(silencioso = true) }
     val e by vm.estado.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.cargar(silencioso = true) }
     Scaffold(topBar = { BarraSuperior("Chats") }) { relleno ->

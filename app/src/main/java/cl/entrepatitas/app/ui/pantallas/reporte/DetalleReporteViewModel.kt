@@ -38,7 +38,7 @@ class DetalleReporteViewModel(
     init { cargar() }
 
     fun cargar() = viewModelScope.launch {
-        _estado.update { it.copy(cargando = true, error = null) }
+        _estado.update { it.copy(cargando = it.reporte == null, error = null) }
         try {
             val r = reportes.obtener(id)
             if (r == null) {
