@@ -109,6 +109,22 @@ def coincidencia_par(perdida: str, hallazgo: str, segundos: float = 10) -> dict 
     return filas[0] if filas else None
 
 
+def intento_sin_efecto(u: Usuario, metodo: str, reporte_id: str, cambios: dict | None = None):
+    """Modifica o borra un reporte ajeno como lo haría la app (Prefer: return=minimal).
+
+    PostgREST responde 204 aunque RLS no afecte ninguna fila, por eso se compara el reporte
+    antes y después: devuelve None si quedó igual (rechazado por RLS) o la fila modificada.
+    """
+    consulta = (f"select estado, color_id, tamano_id from public.reporte where id = '{reporte_id}'")
+    antes = sql(consulta)
+    r = requests.request(metodo, f"{comun.URL}/rest/v1/reporte", headers=u.headers | {"Prefer": "return=minimal"},
+                         params={"id": f"eq.{reporte_id}"}, json=cambios, timeout=30)
+    if r.status_code >= 400:
+        raise ErrorApi(r.status_code, r.text)
+    despues = sql(consulta)
+    return None if despues == antes else (despues or "borrado")
+
+
 def secreto_webhook() -> str:
     ruta = comun.CREDENCIALES.parent / "webhook.properties"
     for linea in ruta.read_text(encoding="utf-8").splitlines():
@@ -169,12 +185,12 @@ def pruebas_seguridad(a: Usuario, b: Usuario, admin_tmp: Usuario):
     tercero = crear_usuario("Tercero de prueba", f"tercero@{DOMINIO_PRUEBA}")
 
     casos = [
-        ("Modificar un reporte ajeno (tabla)", lambda: tercero.actualizar("reporte", {"id": f"eq.{perdida}"}, {"estado": "CERRADO"})),
+        ("Modificar un reporte ajeno (tabla)", lambda: intento_sin_efecto(tercero, "PATCH", perdida, {"color_id": 1})),
         ("Editar un reporte ajeno (RPC)", lambda: tercero.rpc("editar_reporte", p_id=perdida, p_especie_id=1, p_color_id=1,
                                                               p_tamano_id=1, p_raza_id=None, p_sexo="MACHO", p_nombre_mascota="x",
                                                               p_con_responsable=None, p_fecha_evento=datetime.now(timezone.utc).isoformat(),
                                                               p_lat=lat, p_lng=lng)),
-        ("Borrar un reporte ajeno", lambda: tercero.borrar("reporte", {"id": f"eq.{perdida}"})),
+        ("Borrar un reporte ajeno", lambda: intento_sin_efecto(tercero, "DELETE", perdida)),
         ("Leer la ubicación exacta de un reporte ajeno", lambda: tercero.rpc("mi_ubicacion_exacta", p_reporte_id=perdida)),
         ("Leer la tabla de reportes con la ubicación exacta", lambda: tercero.get("reporte", select="id,ubicacion", limit=1)),
         ("Leer mensajes de un chat ajeno", lambda: tercero.get("mensaje", conversacion_id=f"eq.{conv}", select="contenido")),

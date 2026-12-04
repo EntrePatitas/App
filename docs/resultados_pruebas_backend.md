@@ -1,6 +1,6 @@
 # Resultados de las pruebas del backend
 
-Ejecución: 2026-12-04 20:50 UTC, contra el proyecto de Supabase de EntrePatitas, con cuentas y datos de prueba creados por el script y eliminados al terminar.
+Ejecución: 2026-12-04 22:29 UTC, contra el proyecto de Supabase de EntrePatitas, con cuentas y datos de prueba creados por el script y eliminados al terminar.
 
 **Resultado: 47 de 47 pruebas aprobadas.**
 
@@ -10,7 +10,7 @@ Script: `pruebas/backend/pruebas_backend.py` (ver «Cómo ejecutarlas» al final
 
 | Criterio (Informe 2) | Meta | Resultado |
 |---|---|---|
-| Rendimiento (OE6) | ≥ 90 % de 50 búsquedas por radio, sobre 500 reportes simulados, en ≤ 3 s | 50/50 (100 %). Mediana 229 ms, máximo 386 ms |
+| Rendimiento (OE6) | ≥ 90 % de 50 búsquedas por radio, sobre 500 reportes simulados, en ≤ 3 s | 50/50 (100 %). Mediana 303 ms, máximo 1133 ms |
 | Estabilidad | ≤ 5 % de operaciones con error | 0 de 138 (0.0 %) |
 | Seguridad | RLS rechaza modificar reportes ajenos y leer chats ajenos | 22/22 pruebas de seguridad aprobadas |
 | Control de concurrencia (Tabla 22) | Sin coincidencias, chats ni notificaciones duplicadas | 6/6 pruebas aprobadas |
@@ -37,9 +37,9 @@ Script: `pruebas/backend/pruebas_backend.py` (ver «Cómo ejecutarlas» al final
 
 | Prueba | Resultado | Detalle |
 |---|---|---|
-| Modificar un reporte ajeno (tabla) | Aprobada | rechazado (403) |
+| Modificar un reporte ajeno (tabla) | Aprobada | sin cambios: HTTP 204 y el reporte quedó igual |
 | Editar un reporte ajeno (RPC) | Aprobada | rechazado (400) |
-| Borrar un reporte ajeno | Aprobada | rechazado (403) |
+| Borrar un reporte ajeno | Aprobada | sin cambios: HTTP 204 y el reporte sigue existiendo |
 | Leer la ubicación exacta de un reporte ajeno | Aprobada | sin filas |
 | Leer la tabla de reportes con la ubicación exacta | Aprobada | rechazado (403) |
 | Leer mensajes de un chat ajeno | Aprobada | sin filas |
@@ -58,7 +58,7 @@ Script: `pruebas/backend/pruebas_backend.py` (ver «Cómo ejecutarlas» al final
 | Ver la foto de un reporte oculto (otra cuenta, aun con la foto en caché) | Aprobada | HTTP 400, caché BYPASS |
 | El autor sigue viendo la foto de su reporte oculto | Aprobada | HTTP 200 |
 | La vista pública no incluye la ubicación exacta | Aprobada | columnas de ubicación: geo_aprox, lat_aprox, lng_aprox |
-| La zona publicada queda a 250 m o menos del punto real | Aprobada | desplazamiento 151 m; el autor sí recupera su punto exacto: True |
+| La zona publicada queda a 250 m o menos del punto real | Aprobada | desplazamiento 222 m; el autor sí recupera su punto exacto: True |
 
 ## 3. Concurrencia (Tabla 22)
 
@@ -72,7 +72,7 @@ Script: `pruebas/backend/pruebas_backend.py` (ver «Cómo ejecutarlas» al final
 
 | Prueba | Resultado | Detalle |
 |---|---|---|
-| Confirmar de nuevo devuelve la conversación existente | Aprobada |  |
+| Confirmar de nuevo devuelve la conversación existente | Aprobada | |
 | Reintento del webhook no repite la notificación | Aprobada | {"ok": true, "evento": "COINCIDENCIA", "resultado": {"omitida": "ya notificada"}} |
 | Una coincidencia descartada no vuelve tras renovar el reporte | Aprobada | ['DESCARTADA'] |
 
@@ -82,15 +82,15 @@ Script: `pruebas/backend/pruebas_backend.py` (ver «Cómo ejecutarlas» al final
 |---|---|---|
 | La función rechaza llamadas sin secreto | Aprobada | HTTP 401 |
 | La función rechaza un secreto incorrecto | Aprobada | HTTP 401 |
-| El webhook notifica la coincidencia (notificada_en) | Aprobada |  |
-| Un token FCM inválido se elimina tras el envío | Aprobada |  |
-| El webhook de mensajes responde 200 | Aprobada | [200, 200] |
+| El webhook notifica la coincidencia (notificada_en) | Aprobada | |
+| Un token FCM inválido se elimina tras el envío | Aprobada | |
+| El webhook de mensajes responde 200 | Aprobada | [200] |
 
 ## 6. Rendimiento
 
 | Prueba | Resultado | Detalle |
 |---|---|---|
-| Búsquedas por radio en 3 s o menos (meta ≥ 90 %) | Aprobada | 50/50 (100 %); mediana 229 ms, p95 366 ms, máx 386 ms; 0 errores; 96 reportes por búsqueda en promedio |
+| Búsquedas por radio en 3 s o menos (meta ≥ 90 %) | Aprobada | 50/50 (100 %); mediana 303 ms, p95 471 ms, máx 1133 ms; 0 errores; 95 reportes por búsqueda en promedio |
 
 ## 7. Estabilidad
 
@@ -103,6 +103,8 @@ Script: `pruebas/backend/pruebas_backend.py` (ver «Cómo ejecutarlas» al final
 - **Caché del CDN de Storage.** Las fotos se sirven desde `storage/v1/object/authenticated`, y el CDN de Supabase guarda una copia privada por usuario. Si un reporte se oculta, quien ya había visto la foto puede recibirla desde esa copia por un tiempo; cualquier otra cuenta recibe un rechazo (se verificó con una cuenta nueva y sin sesión). No hay filtración entre usuarios.
 - **Rendimiento.** Los tiempos se midieron desde el cliente (red incluida), con 500 reportes activos repartidos en un radio de 4,5 km del centro de San Fernando y radios de búsqueda entre 500 m y 5 km, con y sin filtros de especie y tipo.
 - **Concurrencia.** Cada prueba lanza las operaciones en hilos sincronizados con una barrera para que lleguen al servidor al mismo tiempo. El bloqueo por especie (`pg_advisory_xact_lock`), las restricciones `UNIQUE` y los `SELECT … FOR UPDATE` en orden de id evitaron todos los duplicados.
+- **Reportes ajenos.** PostgREST responde 204 a un `PATCH` o `DELETE` filtrado por id aunque RLS no deje ninguna fila visible. Por eso las pruebas de modificar y borrar un reporte ajeno comparan el reporte antes y después del intento: en ambos casos quedó sin cambios.
+- **Reportes ocultos.** La prueba de aceptación PA-35 detectó que un reporte ocultado por moderación seguía visible para quien tenía una coincidencia con él. La migración `20261204000008_ocultos_no_visibles.sql` lo corrige; ver `resultados_pruebas_aceptacion.md`.
 - **Privilegios de las Edge Functions.** Durante la prueba manual se detectó que el rol `service_role` no tenía permisos de lectura y escritura sobre las tablas, por lo que la función de notificaciones fallaba. La migración `20261204000007_privilegios_funciones.sql` otorga solo los permisos que la función necesita.
 
 ## Cómo ejecutarlas
