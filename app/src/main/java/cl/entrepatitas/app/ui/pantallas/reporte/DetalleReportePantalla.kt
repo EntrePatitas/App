@@ -171,7 +171,7 @@ private fun Contenido(r: Reporte, e: EstadoDetalle, modifier: Modifier, alVolver
         if (r.etiquetas.isNotEmpty()) {
             Text("Rasgos de la foto", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
             FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                r.etiquetas.forEach { EtiquetaBase(it, R.drawable.ic_sell, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh) }
+                r.etiquetas.forEach { EtiquetaBase(Textos.etiqueta(it), R.drawable.ic_sell, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh) }
             }
         }
 

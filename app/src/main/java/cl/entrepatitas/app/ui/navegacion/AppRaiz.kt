@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -110,6 +112,7 @@ private fun NavegacionPrincipal(cuenta: Cuenta, sesion: SesionViewModel) {
     LaunchedEffect(destino) { if (enPestana) sesion.actualizarInsignias() }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             AnimatedVisibility(enPestana, enter = fadeIn(), exit = fadeOut()) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
@@ -141,7 +144,8 @@ private fun NavegacionPrincipal(cuenta: Cuenta, sesion: SesionViewModel) {
             }
         },
     ) { relleno ->
-        Box(Modifier.fillMaxSize().padding(bottom = relleno.calculateBottomPadding()).consumeWindowInsets(relleno)) {
+        val abajo = relleno.calculateBottomPadding()
+        Box(Modifier.fillMaxSize().padding(bottom = abajo).consumeWindowInsets(PaddingValues(bottom = abajo))) {
             NavHost(nav, startDestination = RutaMapa) {
                 composable<RutaMapa> {
                     MapaPantalla(

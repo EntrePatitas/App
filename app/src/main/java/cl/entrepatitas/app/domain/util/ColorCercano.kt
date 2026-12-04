@@ -21,6 +21,9 @@ object ColorCercano {
         return colores.minBy { distancia(lab, aLab(it.rgb)) }
     }
 
+    /** Distancia perceptual (ΔE CIE76) entre dos colores 0xRRGGBB. */
+    fun distancia(rgb1: Int, rgb2: Int): Double = distancia(aLab(rgb1), aLab(rgb2))
+
     private fun distancia(a: DoubleArray, b: DoubleArray): Double {
         val dl = a[0] - b[0]
         val da = a[1] - b[1]

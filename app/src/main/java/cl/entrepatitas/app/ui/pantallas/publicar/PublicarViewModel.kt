@@ -208,7 +208,19 @@ class PublicarViewModel(
         val eraPrimera = _estado.value.fotos.firstOrNull()?.clave == clave
         _estado.update { e -> e.copy(fotos = e.fotos.filterNot { it.clave == clave }) }
         if (eraPrimera) {
-            _estado.update { it.copy(sugerencias = null, borrador = it.borrador.copy(etiquetas = emptyList())) }
+            // Lo que venía de la sugerencia anterior se descarta; lo que el usuario eligió se mantiene.
+            _estado.update { e ->
+                val s = e.sugerencias
+                val b = e.borrador
+                e.copy(
+                    sugerencias = null,
+                    borrador = b.copy(
+                        especieId = b.especieId.takeUnless { s != null && it == s.especieId },
+                        colorId = b.colorId.takeUnless { s != null && it == s.color?.id },
+                        etiquetas = emptyList(),
+                    ),
+                )
+            }
             _estado.value.fotos.firstOrNull()?.procesada?.let { sugerir(it) }
         }
     }

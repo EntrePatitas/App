@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -155,7 +156,7 @@ fun PublicarPantalla(
         snackbarHost = { SnackbarHost(avisos) },
         bottomBar = {
             if (c != null && !e.cargando) {
-                Column(Modifier.navigationBarsPadding().padding(16.dp)) {
+                Column(Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
                     if (e.publicando && !e.editando) {
                         LinearProgressIndicator({ e.progreso }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
                     }
@@ -185,7 +186,7 @@ fun PublicarPantalla(
             c == null -> ErrorConReintento(e.errorCarga ?: "No pudimos cargar los catálogos.", { vm.cargar() }, Modifier.padding(relleno))
             e.parecidos != null -> AntesDePublicar(e, Modifier.padding(relleno))
             else -> Column(
-                Modifier.fillMaxSize().padding(relleno).imePadding()
+                Modifier.fillMaxSize().padding(relleno).consumeWindowInsets(relleno)
                     .then(if (e.paso == PasoAsistente.LUGAR_Y_FECHA) Modifier else Modifier.verticalScroll(rememberScrollState()))
                     .padding(horizontal = 16.dp),
             ) {
@@ -364,8 +365,14 @@ private fun PasoFotos(e: EstadoPublicar, c: Catalogos, vm: PublicarViewModel) {
             b.etiquetas.forEach { et ->
                 androidx.compose.material3.InputChip(
                     selected = true, onClick = { vm.quitarEtiqueta(et.etiqueta) },
-                    label = { Text(et.etiqueta) },
+                    label = { Text(Textos.etiqueta(et.etiqueta)) },
                     trailingIcon = { Icono(R.drawable.ic_close, "Quitar ${et.etiqueta}", tamano = 18.dp) },
+                    colors = androidx.compose.material3.InputChipDefaults.inputChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                        selectedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    shape = RoundedCornerShape(8.dp),
                 )
             }
         }

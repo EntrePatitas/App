@@ -116,6 +116,7 @@ dependencies {
 
     // Fotografías: etiquetado asistido, color dominante y metadatos
     implementation(libs.mlkit.image.labeling)
+    implementation(libs.mlkit.segmentacion)
     implementation(libs.androidx.palette)
     implementation(libs.androidx.exifinterface)
     implementation(libs.coil.compose)

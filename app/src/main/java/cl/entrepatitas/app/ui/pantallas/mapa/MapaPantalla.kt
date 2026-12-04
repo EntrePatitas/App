@@ -1,6 +1,12 @@
 package cl.entrepatitas.app.ui.pantallas.mapa
 
 import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import cl.entrepatitas.app.data.dispositivo.Preferencias
+import org.koin.compose.koinInject
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -107,19 +113,37 @@ fun MapaPantalla(
     var centroVisible by remember { mutableStateOf(e.centroBusqueda) }
     var pidioPermiso by rememberSaveable { mutableStateOf(false) }
 
+    val contexto = LocalContext.current
+    val preferencias: Preferencias = koinInject()
+    val permisoNotificaciones = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // RF-20: el permiso de notificaciones se pide una sola vez, después del de ubicación (Android 13+).
+    val pedirNotificaciones = {
+        if (Build.VERSION.SDK_INT >= 33 && !preferencias.permisoNotificacionesPedido &&
+            ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            preferencias.permisoNotificacionesPedido = true
+            permisoNotificaciones.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.any { it }) alcance.launch {
             vm.ubicarme()?.let { mapa.moverA(it, mapa.zoomParaRadio(e.filtros.radioKm)) }
         }
+        pedirNotificaciones()
     }
     val pedirUbicacion = {
         permiso.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
-    // El permiso se pide al abrir el mapa, que es donde se consultan los reportes.
+    // El permiso de ubicación se pide al abrir el mapa, que es donde se consultan los reportes.
     LaunchedEffect(Unit) {
         if (!pidioPermiso) {
             pidioPermiso = true
-            pedirUbicacion()
+            val concedido = ContextCompat.checkSelfPermission(contexto, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(contexto, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (concedido) {
+                vm.ubicarme()?.let { mapa.moverA(it, mapa.zoomParaRadio(e.filtros.radioKm)) }
+                pedirNotificaciones()
+            } else pedirUbicacion()
         }
     }
     LaunchedEffect(e.filtros.radioKm) { mapa.moverA(e.centroBusqueda, mapa.zoomParaRadio(e.filtros.radioKm)) }

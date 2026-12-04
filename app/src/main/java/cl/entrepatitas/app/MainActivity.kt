@@ -1,19 +1,14 @@
 package cl.entrepatitas.app
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.entrepatitas.app.data.dispositivo.ModoTema
 import cl.entrepatitas.app.data.dispositivo.Preferencias
@@ -33,8 +28,6 @@ class MainActivity : ComponentActivity() {
     private val supabase: SupabaseClient by inject()
     private val preferencias: Preferencias by inject()
     private val sesion: SesionViewModel by viewModel()
-
-    private val permisoNotificaciones = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +50,6 @@ class MainActivity : ComponentActivity() {
                     else SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
                 )
             }
-            LaunchedEffect(estado is EstadoApp.Lista) { if (estado is EstadoApp.Lista) pedirPermisoNotificaciones() }
             EntrePatitasTheme(oscuro = oscuro) { AppRaiz(sesion) }
         }
     }
@@ -82,13 +74,5 @@ class MainActivity : ComponentActivity() {
             Notificaciones.emitir(DestinoNotificacion(destino, id))
             intent.removeExtra(Notificaciones.EXTRA_DESTINO)
         }
-    }
-
-    /** RF-20: el permiso de notificaciones se pide una vez, tras iniciar sesión (Android 13+). */
-    private fun pedirPermisoNotificaciones() {
-        if (Build.VERSION.SDK_INT < 33 || preferencias.permisoNotificacionesPedido) return
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        preferencias.permisoNotificacionesPedido = true
-        permisoNotificaciones.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }

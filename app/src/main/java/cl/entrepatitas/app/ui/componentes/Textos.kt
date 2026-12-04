@@ -10,6 +10,16 @@ import cl.entrepatitas.app.domain.modelo.TipoReporte
 /** Textos derivados de un reporte, con concordancia de género («Perra mestiza · mediana · café»). */
 object Textos {
 
+    /** Las etiquetas se guardan sin tildes para compararlas; aquí se restauran para mostrarlas. */
+    fun etiqueta(e: String): String = e.split(' ').joinToString(" ") { TILDES[it] ?: it }
+
+    private val TILDES = mapOf(
+        "cafe" to "café", "pequeno" to "pequeño", "compania" to "compañía", "mamifero" to "mamífero",
+        "carnivoro" to "carnívoro", "cesped" to "césped", "arbol" to "árbol", "fotografia" to "fotografía",
+        "anaranjado" to "anaranjado", "habitacion" to "habitación", "vehiculo" to "vehículo",
+    )
+
+
     private fun femenino(sexo: Sexo) = sexo == Sexo.HEMBRA
 
     fun especie(especieId: Int, sexo: Sexo): String = when (especieId) {
