@@ -28,3 +28,4 @@ __pycache__/
 
 # Resultados de las pruebas de backend (se regeneran)
 /pruebas/backend/resultados/*.json
+/pruebas/backend/resultados/*.txt

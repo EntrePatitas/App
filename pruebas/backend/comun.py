@@ -109,10 +109,21 @@ def borrar_usuarios_prueba() -> int:
 
 def sql(consulta: str) -> list:
     """Ejecuta SQL como administrador de la base (API de gestión). Solo para verificar y preparar pruebas."""
-    r = requests.post(f"https://api.supabase.com/v1/projects/{REF}/database/query", timeout=60,
-                      headers={"Authorization": f"Bearer {TOKEN_GESTION}", "Content-Type": "application/json"},
-                      json={"query": consulta})
+    for intento in range(6):
+        r = requests.post(f"https://api.supabase.com/v1/projects/{REF}/database/query", timeout=60,
+                          headers={"Authorization": f"Bearer {TOKEN_GESTION}", "Content-Type": "application/json"},
+                          json={"query": consulta})
+        if r.status_code != 429:
+            break
+        time.sleep(2 * (intento + 1))  # límite de solicitudes de la API de gestión
     return _revisar(r)
+
+
+def borrar_fotos(nombres: list[str]):
+    """Elimina objetos del bucket de fotos con la API de Storage (no se borran por SQL)."""
+    for k in range(0, len(nombres), 100):
+        _revisar(requests.delete(f"{URL}/storage/v1/object/fotos", headers=_admin_headers(),
+                                 json={"prefixes": nombres[k:k + 100]}, timeout=60))
 
 
 # --- Usuario autenticado (clave pública + JWT: sujeto a RLS, como la app) ------------------
@@ -163,7 +174,7 @@ class Usuario:
                             headers={"apikey": ANON, "Authorization": f"Bearer {self.token}"}, timeout=30)
 
 
-def esperar(condicion, segundos: float = 10, paso: float = 0.5):
+def esperar(condicion, segundos: float = 10, paso: float = 1.0):
     fin = time.time() + segundos
     while time.time() < fin:
         valor = condicion()
