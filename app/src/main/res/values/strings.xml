@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EntrePatitas</string>
+    <string name="canal_coincidencias">Coincidencias</string>
+    <string name="canal_coincidencias_desc">Avisos cuando aparece un posible reencuentro con tu mascota.</string>
+    <string name="canal_mensajes">Mensajes</string>
+    <string name="canal_mensajes_desc">Mensajes nuevos y solicitudes de contacto.</string>
+    <string name="canal_reportes">Mis reportes</string>
+    <string name="canal_reportes_desc">Avisos sobre el vencimiento de tus reportes.</string>
+</resources>
