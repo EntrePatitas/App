@@ -266,13 +266,10 @@ private fun PasoQuePaso(clase: ClaseReporte?, editando: Boolean, alElegir: (Clas
 private fun PasoFotos(e: EstadoPublicar, c: Catalogos, vm: PublicarViewModel) {
     val b = e.borrador
     val contexto = LocalContext.current
-    var uriCamara by rememberSaveable { mutableStateOf<String?>(null) }
     val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ValidadorReporte.MAX_FOTOS)) { uris ->
         vm.agregarFotos(uris)
     }
-    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) uriCamara?.let { vm.agregarFotos(listOf(Uri.parse(it))) }
-    }
+    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), vm::fotoTomada)
     var menu by remember { mutableStateOf(false) }
 
     if (e.editando) {
@@ -316,8 +313,8 @@ private fun PasoFotos(e: EstadoPublicar, c: Catalogos, vm: PublicarViewModel) {
                             val dir = File(contexto.cacheDir, "camara").apply { mkdirs() }
                             val archivo = File(dir, "${UUID.randomUUID()}.jpg")
                             val uri = FileProvider.getUriForFile(contexto, "${contexto.packageName}.archivos", archivo)
-                            uriCamara = uri.toString()
-                            runCatching { camara.launch(uri) }
+                            vm.fotoCamaraPendiente = uri.toString()
+                            runCatching { camara.launch(uri) }.onFailure { vm.fotoCamaraPendiente = null }
                         })
                         DropdownMenuItem(text = { Text("Elegir de la galería") }, leadingIcon = { Icono(R.drawable.ic_photo_library, null) }, onClick = {
                             menu = false

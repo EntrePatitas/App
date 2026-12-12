@@ -1,6 +1,7 @@
 package cl.entrepatitas.app.ui.pantallas.publicar
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.entrepatitas.app.data.dispositivo.FotoProcesada
@@ -32,6 +33,7 @@ import cl.entrepatitas.app.domain.util.ValidadorReporte
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -96,12 +98,64 @@ class PublicarViewModel(
     private val procesador: ProcesadorImagen,
     private val sugeridor: SugeridorEtiquetas,
     private val ubicacion: ProveedorUbicacion,
+    private val guardado: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(EstadoPublicar(editando = editarId != null))
     val estado: StateFlow<EstadoPublicar> = _estado.asStateFlow()
 
-    init { cargar() }
+    /** Foto que la cámara está tomando (se guarda por si Android cierra la app mientras tanto). */
+    var fotoCamaraPendiente: String?
+        get() = guardado[CLAVE_CAMARA]
+        set(valor) { guardado[CLAVE_CAMARA] = valor }
+
+    private val restaurado = editarId == null && restaurar()
+
+    init {
+        cargar()
+        if (editarId == null) viewModelScope.launch { _estado.collect { guardar(it) } }
+    }
+
+    /**
+     * Prueba QA: al sacar una foto con la cámara, Android puede cerrar la app para liberar memoria.
+     * El paso, las respuestas y las fotos se guardan para retomar el reporte donde quedó.
+     */
+    private fun guardar(e: EstadoPublicar) {
+        val b = e.borrador
+        guardado[CLAVE_PASO] = e.paso.name
+        guardado[CLAVE_RASGOS] = arrayListOf(
+            b.clase?.name.orEmpty(), b.especieId?.toString().orEmpty(), b.colorId?.toString().orEmpty(),
+            b.tamanoId?.toString().orEmpty(), b.razaId?.toString().orEmpty(), b.sexo.name, b.nombreMascota,
+        )
+        guardado[CLAVE_FOTOS] = ArrayList(e.fotos.filterNot { it.error }.map { it.uri.toString() })
+    }
+
+    private fun restaurar(): Boolean {
+        val paso = guardado.get<String>(CLAVE_PASO)?.let { n -> PasoAsistente.entries.firstOrNull { it.name == n } } ?: return false
+        val r = guardado.get<ArrayList<String>>(CLAVE_RASGOS) ?: return false
+        val fotos = guardado.get<ArrayList<String>>(CLAVE_FOTOS).orEmpty()
+        _estado.update {
+            it.copy(
+                paso = paso,
+                borrador = it.borrador.copy(
+                    clase = ClaseReporte.entries.firstOrNull { c -> c.name == r.getOrNull(0) },
+                    especieId = r.getOrNull(1)?.toIntOrNull(), colorId = r.getOrNull(2)?.toIntOrNull(),
+                    tamanoId = r.getOrNull(3)?.toIntOrNull(), razaId = r.getOrNull(4)?.toIntOrNull(),
+                    sexo = Sexo.entries.firstOrNull { s -> s.name == r.getOrNull(5) } ?: Sexo.DESCONOCIDO,
+                    nombreMascota = r.getOrNull(6).orEmpty(),
+                ),
+            )
+        }
+        agregarFotos(fotos.map(Uri::parse))
+        return true
+    }
+
+    /** Resultado de la cámara (también llega después de que Android haya cerrado la app). */
+    fun fotoTomada(ok: Boolean) {
+        val uri = fotoCamaraPendiente ?: return
+        fotoCamaraPendiente = null
+        if (ok) agregarFotos(listOf(Uri.parse(uri)))
+    }
 
     fun cargar() = viewModelScope.launch {
         _estado.update { it.copy(cargando = true, errorCarga = null) }
@@ -126,7 +180,7 @@ class PublicarViewModel(
                         )
                     }
                 }
-                basadoEn != null -> {
+                basadoEn != null && !restaurado -> {
                     // «La vi o la encontré»: se precargan los rasgos del reporte que se está viendo.
                     reportes.obtener(basadoEn)?.let { r ->
                         _estado.update {
@@ -270,7 +324,8 @@ class PublicarViewModel(
 
     /** Etiquetado asistido: ML Kit sugiere la especie y rasgos; Palette, el color. El usuario confirma (RF-08). */
     private fun sugerir(foto: FotoProcesada) = viewModelScope.launch {
-        val c = _estado.value.catalogos ?: return@launch
+        // Al retomar un reporte, la foto puede estar lista antes que los catálogos.
+        val c = _estado.first { it.catalogos != null }.catalogos ?: return@launch
         _estado.update { it.copy(analizando = true) }
         val s = runCatching { sugeridor.sugerir(foto.miniatura, c) }.getOrNull()
         _estado.update { e ->
@@ -400,3 +455,8 @@ class PublicarViewModel(
     @Suppress("unused")
     private fun etiquetasDe(s: Sugerencias?): List<EtiquetaConfirmada> = s?.etiquetas.orEmpty()
 }
+
+private const val CLAVE_PASO = "publicar.paso"
+private const val CLAVE_RASGOS = "publicar.rasgos"
+private const val CLAVE_FOTOS = "publicar.fotos"
+private const val CLAVE_CAMARA = "publicar.camara"

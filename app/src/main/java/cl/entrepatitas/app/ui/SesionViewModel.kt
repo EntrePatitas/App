@@ -59,7 +59,13 @@ class SesionViewModel(
         viewModelScope.launch {
             auth.sesion.collectLatest { sesion ->
                 when (sesion) {
-                    EstadoSesion.Cargando -> _estado.value = EstadoApp.Cargando
+                    // Al volver a la app (p. ej., desde la cámara) Supabase revisa la sesión y pasa un
+                    // instante por «cargando». Si ya había una cuenta lista se conserva: cambiar a la
+                    // pantalla de carga reconstruía la navegación y cerraba la publicación (prueba QA).
+                    EstadoSesion.Cargando ->
+                        if (_estado.value !is EstadoApp.Lista && _estado.value !is EstadoApp.Suspendida) {
+                            _estado.value = EstadoApp.Cargando
+                        }
                     EstadoSesion.SinSesion -> {
                         usuarioActual = null
                         tiempoReal?.cancel()

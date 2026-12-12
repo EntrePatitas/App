@@ -76,7 +76,7 @@ val modulos = module {
     viewModelOf(::AuthViewModel)
     viewModelOf(::MapaViewModel)
     viewModel { p -> DetalleReporteViewModel(p.get(), get(), get()) }
-    viewModel { p -> PublicarViewModel(p.values.getOrNull(0) as String?, p.values.getOrNull(1) as String?, get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { p -> PublicarViewModel(p.values.getOrNull(0) as String?, p.values.getOrNull(1) as String?, get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModelOf(::CoincidenciasViewModel)
     viewModel { p -> DetalleCoincidenciaViewModel(p.get(), get(), get(), get()) }
     viewModelOf(::ChatsViewModel)

@@ -298,7 +298,7 @@ fun PrivacidadPantalla(alVolver: () -> Unit) {
 
 private val SECCIONES_PRIVACIDAD = listOf(
     "Qué datos usamos" to "Tu nombre visible, tu correo para iniciar sesión, los reportes que publicas (fotos, rasgos del animal, fecha y lugar) y los mensajes de los chats que se abren tras una coincidencia.",
-    "Tu ubicación" to "El permiso de ubicación se pide solo al publicar un reporte o al explorar el mapa. El mapa nunca muestra el punto exacto: muestra una zona aproximada de 250 metros. El punto exacto solo se usa para calcular las coincidencias.",
+    "Tu ubicación" to "El permiso de ubicación se pide solo al publicar un reporte o al explorar el mapa. El mapa nunca muestra el punto exacto: muestra una zona aproximada de 250 metros. El punto exacto solo se usa para calcular las coincidencias. Al publicar, tu posición se usa solo en el teléfono para comprobar que el lugar marcado esté a menos de 3 km de ti; no se envía al servidor.",
     "Tus fotos" to "Antes de subirlas, la aplicación las comprime y elimina sus metadatos (incluida la posición GPS). Solo las ven las personas con sesión iniciada.",
     "Tu identidad" to "Tu correo y tu teléfono no se muestran a nadie. Quien reporta un avistamiento queda oculto hasta que acepta hablar por el chat.",
     "Cuánto tiempo" to "Cada reporte dura 30 días y puedes renovarlo. Los reportes caducados dejan de mostrarse en el mapa.",
