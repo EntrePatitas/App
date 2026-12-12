@@ -1,5 +1,6 @@
 package cl.entrepatitas.app.ui.pantallas.perfil
 
+import cl.entrepatitas.app.ui.componentes.mensajeEntrega
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.entrepatitas.app.data.dispositivo.ModoTema
@@ -53,7 +54,7 @@ class PerfilViewModel(
         _estado.update { it.copy(procesando = id) }
         try {
             bloque()
-            _estado.update { it.copy(procesando = null, mensaje = exito) }
+            _estado.update { it.copy(procesando = null, mensaje = exito ?: it.mensaje) }
             cargar()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -62,7 +63,10 @@ class PerfilViewModel(
     }
 
     fun renovar(r: Reporte) = accion(r.id, "Reporte renovado por 30 días.") { reportes.renovar(r.id) }
-    fun reencontrado(r: Reporte) = accion(r.id, "¡Qué buena noticia! El reporte quedó cerrado.") { reportes.marcarReencontrado(r.id) }
+    fun reencontrado(r: Reporte) = accion(r.id, null) {
+        val resultado = reportes.marcarReencontrado(r.id)
+        _estado.update { it.copy(mensaje = mensajeEntrega(resultado)) }
+    }
 
     fun cambiarNombre(nombre: String) {
         if (nombre.trim().length !in 2..40) {

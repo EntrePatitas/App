@@ -24,6 +24,8 @@ import cl.entrepatitas.app.domain.repositorio.CatalogoRepository
 import cl.entrepatitas.app.domain.repositorio.Previsualizacion
 import cl.entrepatitas.app.domain.repositorio.ReporteRepository
 import cl.entrepatitas.app.domain.util.ErrorReporte
+import cl.entrepatitas.app.data.repositorio.CatalogoRepositoryImpl
+import cl.entrepatitas.app.domain.util.Haversine
 import cl.entrepatitas.app.domain.util.PasoAsistente
 import cl.entrepatitas.app.domain.util.ReglasAsistente
 import cl.entrepatitas.app.domain.util.ValidadorReporte
@@ -37,6 +39,9 @@ import java.util.UUID
 
 /** Foto elegida en el asistente: se procesa en el teléfono antes de mostrarse como lista. */
 data class FotoLocal(val clave: String, val uri: Uri, val procesada: FotoProcesada? = null, val error: Boolean = false)
+
+/** Ubicación de quien publica: el pin debe quedar a menos de 3 km de ella y dentro de San Fernando. */
+enum class EstadoUbicacionUsuario { BUSCANDO, SIN_PERMISO, SIN_SENAL, FUERA_DE_LA_CIUDAD, LISTA }
 
 /** Posible coincidencia encontrada antes de publicar un hallazgo (pantalla «Antes de publicar»). */
 data class Parecido(val reporte: Reporte, val puntaje: Double, val distanciaM: Int)
@@ -56,6 +61,9 @@ data class EstadoPublicar(
     val ubicacionFoto: Coordenada? = null,
     val centroInicial: Coordenada? = null,
     val ubicacionCambiada: Boolean = false,
+    val ubicacionOriginal: Coordenada? = null,
+    val ubicacionUsuario: Coordenada? = null,
+    val estadoUbicacion: EstadoUbicacionUsuario = EstadoUbicacionUsuario.BUSCANDO,
     val errores: List<ErrorReporte> = emptyList(),
     val revisando: Boolean = false,
     val parecidos: List<Parecido>? = null,
@@ -66,6 +74,15 @@ data class EstadoPublicar(
 ) {
     val cantidadFotos get() = if (editando) fotosRemotas.size else fotos.count { it.procesada != null }
     val fotosListas get() = fotos.all { it.procesada != null || it.error }
+
+    /** Al editar: el pin se movió de verdad (no solo por el reencuadre inicial del mapa). */
+    val lugarCambiado get() = !editando || ubicacionOriginal == null || borrador.ubicacion == null ||
+        Haversine.distanciaM(ubicacionOriginal, borrador.ubicacion) > 5
+
+    /** Al editar un reporte lejano (más de 3 km de donde está la persona) el pin no se puede mover. */
+    val lugarEditable get() = estadoUbicacion == EstadoUbicacionUsuario.LISTA && ubicacionUsuario != null &&
+        (!editando || ubicacionOriginal == null ||
+            Haversine.distanciaM(ubicacionUsuario, ubicacionOriginal) <= ValidadorReporte.RADIO_PUBLICACION_M)
 }
 
 /** CU-04, CU-05 y CU-13: asistente de 4 pasos para publicar o editar un reporte (RNF-07). */
@@ -105,6 +122,7 @@ class PublicarViewModel(
                             ),
                             fotosRemotas = r.fotos,
                             centroInicial = exacta ?: r.ubicacionAprox,
+                            ubicacionOriginal = exacta ?: r.ubicacionAprox,
                         )
                     }
                 }
@@ -122,34 +140,45 @@ class PublicarViewModel(
                 }
             }
             _estado.update { it.copy(cargando = false) }
-            if (editarId == null) ubicarInicial()
+            ubicarUsuario()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             _estado.update { it.copy(cargando = false, errorCarga = Errores.mensaje(e)) }
         }
     }
 
-    private suspend fun ubicarInicial() {
-        if (!ubicacion.tienePermiso()) return
-        val punto = ubicacion.actual() ?: return
-        _estado.update {
-            if (it.borrador.ubicacion != null) it
-            else it.copy(centroInicial = punto, borrador = it.borrador.copy(ubicacion = punto))
-        }
-    }
-
-    /** Se llama tras conceder el permiso de ubicación. */
-    fun usarMiUbicacion(alObtener: (Coordenada) -> Unit = {}) = viewModelScope.launch {
-        val punto = ubicacion.actual()
-        if (punto == null) {
-            _estado.update { it.copy(mensaje = "No pudimos obtener tu ubicación. Mueve el mapa hasta el lugar.") }
+    /**
+     * Obtiene la ubicación de quien publica. Solo se puede publicar desde San Fernando y el
+     * pin debe quedar a menos de 3 km de esa ubicación (prueba QA: se podía publicar en
+     * cualquier punto). Si el pin estaba más lejos (p. ej., por la ubicación de la foto), vuelve aquí.
+     */
+    fun ubicarUsuario(fresca: Boolean = false) = viewModelScope.launch {
+        if (!ubicacion.tienePermiso()) {
+            _estado.update { it.copy(estadoUbicacion = EstadoUbicacionUsuario.SIN_PERMISO) }
             return@launch
         }
-        _estado.update { it.copy(borrador = it.borrador.copy(ubicacion = punto), ubicacionCambiada = true, centroInicial = it.centroInicial ?: punto) }
-        alObtener(punto)
+        _estado.update { it.copy(estadoUbicacion = EstadoUbicacionUsuario.BUSCANDO) }
+        val punto = ubicacion.actual(fresca)
+        val area = _estado.value.catalogos?.area ?: CatalogoRepositoryImpl.AREA_SERVICIO
+        _estado.update {
+            when {
+                punto == null -> it.copy(estadoUbicacion = EstadoUbicacionUsuario.SIN_SENAL)
+                !ValidadorReporte.dentroDelArea(punto.lat, punto.lng, area) ->
+                    it.copy(estadoUbicacion = EstadoUbicacionUsuario.FUERA_DE_LA_CIUDAD, ubicacionUsuario = punto)
+                else -> {
+                    val pin = it.borrador.ubicacion
+                    val reubicar = !it.editando &&
+                        (pin == null || Haversine.distanciaM(pin, punto) > ValidadorReporte.RADIO_PUBLICACION_M)
+                    it.copy(
+                        estadoUbicacion = EstadoUbicacionUsuario.LISTA, ubicacionUsuario = punto,
+                        centroInicial = if (reubicar) punto else it.centroInicial ?: punto,
+                        borrador = if (reubicar) it.borrador.copy(ubicacion = punto) else it.borrador,
+                    )
+                }
+            }
+        }
     }
 
-    fun tienePermisoUbicacion() = ubicacion.tienePermiso()
 
     // --- Edición del borrador -------------------------------------------------------------
 
@@ -184,12 +213,26 @@ class PublicarViewModel(
         val primera = _estado.value.fotos.firstOrNull()?.clave == foto.clave
         try {
             val procesada = procesador.procesar(foto.uri)
+            // Prueba QA: se podían subir fotos que no eran de animales. Si ML Kit no ve un perro
+            // o un gato, la foto se rechaza (si el modelo no responde, no se bloquea).
+            if (sugeridor.esPerroOGato(procesada.miniatura) == false) {
+                _estado.update { e ->
+                    e.copy(fotos = e.fotos.filterNot { it.clave == foto.clave },
+                        mensaje = "No vemos un perro o un gato en esa foto. Elige una donde se vea bien el animal.")
+                }
+                if (primera) _estado.value.fotos.firstOrNull()?.procesada?.let { sugerir(it) }
+                return@launch
+            }
             reemplazar(foto.clave) { it.copy(procesada = procesada) }
-            if (primera) {
+            val esPrimera = _estado.value.fotos.firstOrNull()?.clave == foto.clave
+            if (esPrimera) {
                 // Fecha y ubicación de la foto de galería, si las conserva (RF-05).
                 val meta = procesador.leerMetadatos(foto.uri)
                 _estado.update { it.copy(fechaFoto = meta.fecha, ubicacionFoto = meta.ubicacion) }
-                if (meta.ubicacion != null && !_estado.value.ubicacionCambiada) {
+                val yo = _estado.value.ubicacionUsuario
+                val fotoCerca = meta.ubicacion != null &&
+                    (yo == null || Haversine.distanciaM(yo, meta.ubicacion) <= ValidadorReporte.RADIO_PUBLICACION_M)
+                if (fotoCerca && meta.ubicacion != null && !_estado.value.ubicacionCambiada) {
                     _estado.update { it.copy(centroInicial = meta.ubicacion, borrador = it.borrador.copy(ubicacion = meta.ubicacion)) }
                 }
                 sugerir(procesada)
@@ -263,6 +306,8 @@ class PublicarViewModel(
         val siguiente = ReglasAsistente.siguiente(e.paso)
         if (siguiente != null) {
             _estado.update { it.copy(paso = siguiente, errores = emptyList()) }
+            // Al llegar al lugar se vuelve a pedir la ubicación: la persona pudo moverse o dar el permiso.
+            if (siguiente == PasoAsistente.LUGAR_Y_FECHA) ubicarUsuario()
         } else {
             finalizar()
         }
@@ -284,7 +329,18 @@ class PublicarViewModel(
         val e = _estado.value
         val c = e.catalogos ?: return
         val b = e.borrador.copy(cantidadFotos = e.cantidadFotos)
-        val errores = ValidadorReporte.validarLugarYFecha(b, c.area, Instant.now())
+        if (e.lugarCambiado && !e.lugarEditable) {
+            _estado.update {
+                it.copy(mensaje = when (e.estadoUbicacion) {
+                    EstadoUbicacionUsuario.FUERA_DE_LA_CIUDAD -> "Solo puedes publicar si estás en San Fernando."
+                    EstadoUbicacionUsuario.LISTA -> "Estás a más de 3 km del lugar del reporte; no puedes cambiarlo desde aquí."
+                    else -> "Necesitamos tu ubicación para marcar el lugar."
+                })
+            }
+            return
+        }
+        val cercaDe = if (e.lugarCambiado) e.ubicacionUsuario else null
+        val errores = ValidadorReporte.validarLugarYFecha(b, c.area, Instant.now(), cercaDe)
         if (errores.isNotEmpty()) {
             _estado.update { it.copy(errores = errores) }
             return
@@ -331,7 +387,7 @@ class PublicarViewModel(
         val id = editarId ?: return@launch
         _estado.update { it.copy(publicando = true) }
         try {
-            editarReporte(id, e.borrador.copy(cantidadFotos = e.fotosRemotas.size), c, e.ubicacionCambiada)
+            editarReporte(id, e.borrador.copy(cantidadFotos = e.fotosRemotas.size), c, e.lugarCambiado)
             _estado.update { it.copy(publicando = false, terminado = id) }
         } catch (ex: Exception) {
             if (ex is kotlinx.coroutines.CancellationException) throw ex

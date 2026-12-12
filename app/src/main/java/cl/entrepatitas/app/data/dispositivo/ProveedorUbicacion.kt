@@ -30,11 +30,14 @@ class ProveedorUbicacion(private val contexto: Context) {
 
     fun ubicacionActivada(): Boolean = LocationManagerCompat.isLocationEnabled(gestor)
 
-    /** Última ubicación conocida si tiene menos de 2 minutos; si no, pide una nueva (máximo 12 s). */
+    /**
+     * Última ubicación conocida si tiene menos de 2 minutos; si no, pide una nueva (máximo 12 s).
+     * Con [fresca] siempre pide una nueva (p. ej., al reintentar tras llegar a la ciudad).
+     */
     @SuppressLint("MissingPermission")
-    suspend fun actual(): Coordenada? {
+    suspend fun actual(fresca: Boolean = false): Coordenada? {
         if (!tienePermiso()) return null
-        val reciente = proveedores()
+        val reciente = if (fresca) null else proveedores()
             .mapNotNull { runCatching { gestor.getLastKnownLocation(it) }.getOrNull() }
             .filter { System.currentTimeMillis() - it.time < 120_000 }
             .minByOrNull { it.accuracy }

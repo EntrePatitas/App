@@ -1,7 +1,7 @@
 // Edge Function notificar-coincidencia (Informe 2, Tabla 23).
 // La invocan los webhooks de la base de datos (pg_net) al crear una coincidencia,
 // al cambiar una solicitud de contacto, al abrirse una conversación, al llegar un
-// mensaje y al caducar un reporte. Marca notificada_en una sola vez y envía las
+// mensaje, al caducar un reporte y cuando una parte marca la entrega del animal. Marca notificada_en una sola vez y envía las
 // notificaciones push mediante la API HTTP v1 de Firebase Cloud Messaging.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
@@ -12,7 +12,8 @@ type Evento =
   | { tipo: "CONTACTO"; id: string; contacto: "SOLICITADO" | "ACEPTADO" | "RECHAZADO" }
   | { tipo: "CONVERSACION"; id: string }
   | { tipo: "MENSAJE"; id: string }
-  | { tipo: "CADUCADO"; reporte_id: string };
+  | { tipo: "CADUCADO"; reporte_id: string }
+  | { tipo: "ENTREGA" | "ENTREGA_RECHAZADA"; id: string; por: "DUENO" | "HALLAZGO" };
 
 interface Reporte {
   id: string;
@@ -198,6 +199,37 @@ async function caducado(reporteId: string) {
   };
 }
 
+// Una parte marcó la entrega (o rechazó la de la otra): se avisa a la otra parte.
+async function entrega(id: string, por: "DUENO" | "HALLAZGO", rechazada: boolean) {
+  const { data: c, error } = await db.from("coincidencia")
+    .select("id, reporte_perdida_id, reporte_hallazgo_id").eq("id", id).single();
+  if (error) throw error;
+  const perdida = await reporte(c.reporte_perdida_id);
+  const hallazgo = await reporte(c.reporte_hallazgo_id);
+  const { data: cv } = await db.from("conversacion").select("id").eq("coincidencia_id", id).maybeSingle();
+  const datos = cv ? { destino: "chat", id: cv.id } : { destino: "coincidencia", id };
+  const nombre = perdida.nombre_mascota ?? "la mascota";
+  const la = perdida.sexo === "MACHO" ? "lo" : "la";   // pronombre según el sexo informado
+  const destinatario = por === "DUENO" ? hallazgo.usuario_id : perdida.usuario_id;
+  let titulo: string;
+  let cuerpo: string;
+  if (rechazada) {
+    titulo = por === "DUENO" ? `La familia aún no recibe a ${nombre}` : `Aún no se concreta la entrega de ${nombre}`;
+    cuerpo = por === "DUENO"
+      ? `Indicó que todavía no ${la} tiene. Conversen por el chat para coordinar.`
+      : `Quien ${la} encontró indicó que todavía no ${la} entrega. Tu reporte sigue activo en el mapa.`;
+  } else if (por === "HALLAZGO") {
+    titulo = `¿Ya recibiste a ${nombre}?`;
+    cuerpo = `Quien ${la} encontró marcó que te ${la} entregó. Confírmalo en el chat; si no respondes en 3 días, tu reporte se cerrará solo.`;
+  } else {
+    titulo = `La familia ya recibió a ${nombre}`;
+    cuerpo = "Confirma la entrega en el chat para cerrar tu reporte; si no respondes en 3 días, se cerrará solo.";
+  }
+  return {
+    enviados: await notificarUsuario(destinatario, { titulo, cuerpo, canal: "mensajes", datos, etiqueta: `entrega-${id}` }),
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Método no permitido", { status: 405 });
   const secreto = Deno.env.get("WEBHOOK_SECRET");
@@ -213,6 +245,8 @@ Deno.serve(async (req) => {
       case "CONVERSACION": resultado = await conversacion(evento.id); break;
       case "MENSAJE": resultado = await mensaje(evento.id); break;
       case "CADUCADO": resultado = await caducado(evento.reporte_id); break;
+      case "ENTREGA": resultado = await entrega(evento.id, evento.por, false); break;
+      case "ENTREGA_RECHAZADA": resultado = await entrega(evento.id, evento.por, true); break;
       default: return new Response("Evento desconocido", { status: 400 });
     }
     return Response.json({ ok: true, evento: evento.tipo, resultado });

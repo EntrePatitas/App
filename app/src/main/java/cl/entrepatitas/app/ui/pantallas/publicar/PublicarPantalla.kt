@@ -108,6 +108,8 @@ import cl.entrepatitas.app.ui.mapa.MapaOsm
 import cl.entrepatitas.app.ui.mapa.rememberEstadoMapa
 import cl.entrepatitas.app.ui.theme.LocalEstados
 import cl.entrepatitas.app.data.repositorio.CatalogoRepositoryImpl
+import cl.entrepatitas.app.domain.modelo.AreaServicio
+import androidx.compose.foundation.layout.BoxScope
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import java.io.File
@@ -462,38 +464,58 @@ private fun PasoLugar(e: EstadoPublicar, vm: PublicarViewModel, modifier: Modifi
     val mapa = rememberEstadoMapa(centro, 16.0)
     var verFecha by remember { mutableStateOf(false) }
     var verHora by remember { mutableStateOf(false) }
+    val contexto = LocalContext.current
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        if (r.values.any { it }) vm.usarMiUbicacion { mapa.moverA(it, 16.5) }
+        if (r.values.any { it }) vm.ubicarUsuario()
+    }
+    val pedirPermiso = {
+        permiso.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
     LaunchedEffect(e.centroInicial) { e.centroInicial?.let { mapa.moverA(it, 16.5, animado = false) } }
+    // Zona donde se puede dejar el pin: 3 km alrededor de quien publica (prueba QA).
+    val zona = e.ubicacionUsuario?.takeIf { e.lugarEditable }?.let { AreaServicio(it, ValidadorReporte.RADIO_PUBLICACION_M) }
 
     Column(modifier) {
-        Text("Mueve el mapa hasta dejar el pin en el lugar. Los demás verán solo una zona de 250 m.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp))) {
-            MapaOsm(mapa, Modifier.fillMaxSize(), area = e.catalogos?.area, alMoverse = vm::lugar)
-            // Pin fijo en el centro del mapa.
-            Icono(R.drawable.ic_location_on_fill1, "Lugar marcado", Modifier.align(Alignment.Center).offset(y = (-18).dp),
-                tinte = LocalEstados.current.perdida, tamano = 40.dp)
-            Surface(
-                onClick = {
-                    if (vm.tienePermisoUbicacion()) vm.usarMiUbicacion { mapa.moverA(it, 16.5) }
-                    else permiso.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                },
-                shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 3.dp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-            ) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icono(R.drawable.ic_my_location, null, tamano = 18.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Mi ubicación", style = MaterialTheme.typography.labelMedium)
+        when {
+            zona != null -> {
+                Text("Mueve el mapa hasta dejar el pin en el lugar, a menos de 3 km de donde estás. Los demás verán solo una zona de 250 m.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp))) {
+                    MapaOsm(mapa, Modifier.fillMaxSize(), area = zona, limite = zona, miUbicacion = e.ubicacionUsuario, alMoverse = vm::lugar)
+                    PinCentral()
+                    Surface(
+                        onClick = { e.ubicacionUsuario?.let { yo -> vm.lugar(yo); mapa.moverA(yo, 16.5) } },
+                        shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 3.dp,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icono(R.drawable.ic_my_location, null, tamano = 18.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Mi ubicación", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
-        }
-        if (b.ubicacion == null) {
-            Text("Mueve el mapa para marcar el lugar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 4.dp))
+            e.editando -> {
+                // Al editar sin poder mover el pin, se muestra el lugar actual y se pueden guardar los demás cambios.
+                Text(
+                    if (e.estadoUbicacion == EstadoUbicacionUsuario.LISTA)
+                        "Estás a más de 3 km del lugar del reporte, así que no puedes moverlo. Puedes guardar los demás cambios."
+                    else "Para mover el pin debes estar en San Fernando, a menos de 3 km del lugar. Puedes guardar los demás cambios.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp))) {
+                    MapaOsm(mapa, Modifier.fillMaxSize(), bloqueado = true)
+                    PinCentral()
+                }
+                if (e.estadoUbicacion == EstadoUbicacionUsuario.SIN_PERMISO) BotonTexto("Permitir ubicación", pedirPermiso)
+            }
+            else -> AvisoUbicacion(e.estadoUbicacion, pedirPermiso, { vm.ubicarUsuario(fresca = true) }, {
+                contexto.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", contexto.packageName, null)))
+            }, Modifier.fillMaxWidth().weight(1f))
         }
 
         EtiquetaCampo(if (b.clase == ClaseReporte.PERDIDA) "¿Cuándo se perdió?" else "¿Cuándo lo viste?")
@@ -608,4 +630,54 @@ private fun explicacion(b: BorradorReporte, r: cl.entrepatitas.app.domain.modelo
     }
     val comunes = b.etiquetas.map { it.etiqueta }.toSet().intersect(r.etiquetas.toSet()).size
     return if (r.etiquetas.isNotEmpty()) "$base Coinciden $comunes de ${r.etiquetas.size} rasgos de la foto." else base
+}
+
+/** Pin fijo en el centro del mapa: el lugar es el centro del encuadre. */
+@Composable
+private fun BoxScope.PinCentral() {
+    Icono(R.drawable.ic_location_on_fill1, "Lugar marcado", Modifier.align(Alignment.Center).offset(y = (-18).dp),
+        tinte = LocalEstados.current.perdida, tamano = 40.dp)
+}
+
+/** Lo que se muestra en lugar del mapa mientras no se tenga la ubicación de quien publica. */
+@Composable
+private fun AvisoUbicacion(
+    estado: EstadoUbicacionUsuario,
+    alPermitir: () -> Unit,
+    alReintentar: () -> Unit,
+    alAbrirAjustes: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        if (estado == EstadoUbicacionUsuario.BUSCANDO) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(16.dp))
+            Text("Buscando tu ubicación…", style = MaterialTheme.typography.titleMedium)
+            return@Column
+        }
+        val (titulo, texto) = when (estado) {
+            EstadoUbicacionUsuario.SIN_PERMISO -> "Necesitamos tu ubicación" to
+                "Para que los reportes sean confiables, solo puedes marcar lugares a menos de 3 km de donde estás. Nadie más verá tu ubicación."
+            EstadoUbicacionUsuario.FUERA_DE_LA_CIUDAD -> "Estás fuera de San Fernando" to
+                "EntrePatitas funciona en San Fernando: solo puedes publicar desde la ciudad o sus alrededores (10 km desde la Plaza de Armas)."
+            else -> "No pudimos obtener tu ubicación" to "Revisa que la ubicación del teléfono esté activada e intenta de nuevo."
+        }
+        Icono(R.drawable.ic_location_on_fill1, null, tinte = MaterialTheme.colorScheme.primary, tamano = 40.dp)
+        Spacer(Modifier.height(12.dp))
+        Text(titulo, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(8.dp))
+        Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        if (estado == EstadoUbicacionUsuario.SIN_PERMISO) {
+            BotonPrincipal("Permitir ubicación", alPermitir, Modifier.fillMaxWidth())
+            BotonTexto("Abrir ajustes del teléfono", alAbrirAjustes, Modifier.fillMaxWidth())
+        } else {
+            BotonContorno("Intentar de nuevo", alReintentar, Modifier.fillMaxWidth(), icono = R.drawable.ic_my_location)
+        }
+    }
 }

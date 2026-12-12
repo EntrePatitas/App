@@ -65,6 +65,8 @@ import cl.entrepatitas.app.domain.util.FormatoFecha
 import cl.entrepatitas.app.notificaciones.Notificaciones
 import cl.entrepatitas.app.ui.componentes.AlVolver
 import cl.entrepatitas.app.ui.componentes.AvisoLinea
+import cl.entrepatitas.app.ui.componentes.BotonPrincipal
+import cl.entrepatitas.app.ui.componentes.BotonContorno
 import cl.entrepatitas.app.ui.componentes.BarraSuperior
 import cl.entrepatitas.app.ui.componentes.Cargando
 import cl.entrepatitas.app.ui.componentes.ErrorConReintento
@@ -178,8 +180,9 @@ fun ChatPantalla(
                             val otro = if (c.rol == RolCoincidencia.DUENO) c.reporteHallazgoId else c.reportePerdidaId
                             DropdownMenuItem(text = { Text("Ver su reporte") }, leadingIcon = { Icono(R.drawable.ic_pets, null) },
                                 onClick = { menu = false; alAbrirReporte(otro) })
-                            if (c.rol == RolCoincidencia.DUENO && c.cerradaEn == null) {
-                                DropdownMenuItem(text = { Text("Ya la recuperé") }, leadingIcon = { Icono(R.drawable.ic_check_circle, null) },
+                            if (c.cerradaEn == null && c.entregaMia == null && c.entregaOtro == null) {
+                                val texto = if (c.rol == RolCoincidencia.DUENO) "Ya la recuperé" else "Ya la entregué"
+                                DropdownMenuItem(text = { Text(texto) }, leadingIcon = { Icono(R.drawable.ic_check_circle, null) },
                                     onClick = { menu = false; confirmar = true })
                             }
                         }
@@ -195,8 +198,11 @@ fun ChatPantalla(
                     TarjetaAviso(R.drawable.ic_lock, "Este chat se cerró porque la mascota volvió a casa.",
                         Modifier.navigationBarsPadding().padding(16.dp))
                 } else {
-                    CajaMensaje(texto, { if (it.length <= EnviarMensaje.MAX_CARACTERES) texto = it }) {
-                        vm.enviar(texto); texto = ""
+                    Column {
+                        AvisoEntrega(c, e.procesando, vm::responderEntrega)
+                        CajaMensaje(texto, { if (it.length <= EnviarMensaje.MAX_CARACTERES) texto = it }) {
+                            vm.enviar(texto); texto = ""
+                        }
                     }
                 }
             }
@@ -217,11 +223,57 @@ fun ChatPantalla(
         }
     }
 
-    if (confirmar) Confirmar(
-        "¿Ya recuperaste a tu mascota?",
-        "Marcaremos tu reporte y el de quien la encontró como reencontrados, y se cerrará este chat.",
-        "Sí, ya está en casa", { confirmar = false },
-    ) { confirmar = false; vm.marcarReencontrado() }
+    if (confirmar && c != null) {
+        val dueno = c.rol == RolCoincidencia.DUENO
+        Confirmar(
+            if (dueno) "¿Ya recuperaste a ${c.nombreOMascota()}?" else "¿Ya entregaste a ${c.nombreOMascota()}?",
+            if (dueno) "Cerraremos tu reporte y le pediremos a ${c.otroNombre} que confirme la entrega. Si no responde en 3 días, el chat se cerrará solo."
+            else "Cerraremos tu reporte y le pediremos a la familia que confirme que la recibió. Si no responde en 3 días, se cerrará solo.",
+            if (dueno) "Sí, ya está en casa" else "Sí, la entregué", { confirmar = false },
+        ) { confirmar = false; vm.marcarEntrega() }
+    }
+}
+
+private fun Conversacion.nombreOMascota(): String = nombreMascota ?: "la mascota"
+
+/**
+ * Entrega marcada por una parte (prueba QA): a la otra se le pide confirmar; quien la marcó
+ * ve que se espera la confirmación y cuándo se cerrará sola.
+ */
+@Composable
+private fun AvisoEntrega(c: Conversacion, procesando: Boolean, alResponder: (Boolean) -> Unit) {
+    val dueno = c.rol == RolCoincidencia.DUENO
+    val nombre = c.nombreOMascota()
+    when {
+        c.entregaOtro != null && c.entregaMia == null -> Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (dueno) "${c.otroNombre} marcó que ya te entregó a $nombre. ¿La recibiste?"
+                    else "La familia marcó que ya recibió a $nombre. ¿Se la entregaste?",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    "Si no respondes, se cerrará solo el ${FormatoFecha.dia(c.entregaOtro.plus(java.time.Duration.ofDays(3)))}.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BotonContorno("Aún no", { alResponder(false) }, Modifier.weight(1f), habilitado = !procesando)
+                    BotonPrincipal(if (dueno) "Sí, la recibí" else "Sí, la entregué", { alResponder(true) },
+                        Modifier.weight(1.3f), cargando = procesando)
+                }
+            }
+        }
+        c.entregaMia != null && c.entregaOtro == null -> TarjetaAviso(
+            R.drawable.ic_schedule,
+            "Le pedimos a ${c.otroNombre} que confirme la entrega. Si no responde, se cerrará solo el " +
+                "${FormatoFecha.dia(c.entregaMia.plus(java.time.Duration.ofDays(3)))}.",
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        )
+        else -> Unit
+    }
 }
 
 @Composable

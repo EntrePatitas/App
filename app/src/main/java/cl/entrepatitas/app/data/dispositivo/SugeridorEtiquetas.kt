@@ -44,6 +44,21 @@ class SugeridorEtiquetas {
         ImageLabelerOptions.Builder().setConfidenceThreshold(UMBRAL).build(),
     )
 
+    private val detectorAnimal = ImageLabeling.getClient(
+        ImageLabelerOptions.Builder().setConfidenceThreshold(UMBRAL_ANIMAL).build(),
+    )
+
+    /**
+     * ¿Se ve un perro o un gato en la foto? Usa el mismo modelo de ML Kit, en el teléfono.
+     * Devuelve null si el modelo no respondió: en ese caso no se bloquea la foto.
+     */
+    suspend fun esPerroOGato(foto: Bitmap): Boolean? = withContext(Dispatchers.Default) {
+        val etiquetas = runCatching {
+            withTimeoutOrNull(6_000) { detectorAnimal.process(InputImage.fromBitmap(foto, 0)).await() }
+        }.getOrNull() ?: return@withContext null
+        etiquetas.any { NormalizadorTexto.limpiar(it.text) in ETIQUETAS_ANIMAL }
+    }
+
     suspend fun sugerir(foto: Bitmap, catalogos: Catalogos): Sugerencias = withContext(Dispatchers.Default) {
         val etiquetas = runCatching {
             etiquetador.process(InputImage.fromBitmap(foto, 0)).await()
@@ -139,6 +154,11 @@ class SugeridorEtiquetas {
 
     companion object {
         const val UMBRAL = 0.6f
+        /** Confianza mínima para aceptar que la foto muestra un perro o un gato. */
+        const val UMBRAL_ANIMAL = 0.5f
+
+        /** Etiquetas de ML Kit (en inglés) que indican un perro o un gato en la foto. */
+        private val ETIQUETAS_ANIMAL = setOf("dog", "cat", "pet", "puppy", "kitten", "whiskers")
         private const val LADO_MUESTRA = 256
         private const val UMBRAL_NEGRO = 0.55
 

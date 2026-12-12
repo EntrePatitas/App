@@ -158,13 +158,38 @@ class ChatViewModel(
         enviar(m.mensaje.contenido)
     }
 
-    /** El dueño marca su mascota como reencontrada: se cierra el chat y ambos reportes. */
-    fun marcarReencontrado() = viewModelScope.launch {
+    /**
+     * Una parte marca la entrega (el dueño «la recuperé»; quien la encontró «la entregué»).
+     * Se cierra su reporte y se le pide confirmar a la otra parte; si no responde en 3 días,
+     * el reencuentro se cierra solo (prueba QA: antes quedaba abierto el reporte de la pérdida).
+     */
+    fun marcarEntrega() = viewModelScope.launch {
         val c = _estado.value.conversacion ?: return@launch
         _estado.update { it.copy(procesando = true) }
         try {
-            reportes.marcarReencontrado(c.reportePerdidaId, c.coincidenciaId)
-            _estado.update { it.copy(procesando = false, mensaje = "¡Qué alegría! Marcamos el reencuentro y cerramos el chat.") }
+            val miReporte = if (c.rol == RolCoincidencia.DUENO) c.reportePerdidaId else c.reporteHallazgoId
+            val r = reportes.marcarReencontrado(miReporte, c.coincidenciaId)
+            _estado.update {
+                it.copy(procesando = false, mensaje = if (r == "COMPLETA") "¡Qué alegría! Marcamos el reencuentro y cerramos el chat."
+                    else "Listo. Le pedimos a ${c.otroNombre} que confirme la entrega.")
+            }
+            cargar()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            _estado.update { it.copy(procesando = false, mensaje = Errores.mensaje(e)) }
+        }
+    }
+
+    /** Respuesta a la entrega que marcó la otra parte. */
+    fun responderEntrega(confirma: Boolean) = viewModelScope.launch {
+        val c = _estado.value.conversacion ?: return@launch
+        _estado.update { it.copy(procesando = true) }
+        try {
+            chat.responderEntrega(c.coincidenciaId, confirma)
+            _estado.update {
+                it.copy(procesando = false, mensaje = if (confirma) "¡Qué alegría! Marcamos el reencuentro y cerramos el chat."
+                    else "Le avisamos a ${c.otroNombre} que la entrega aún no ocurre.")
+            }
             cargar()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

@@ -53,8 +53,18 @@ class ValidadorReporteTest {
 
     @Test fun `punto fuera del area de servicio (RNF-08)`() {
         assertTrue(ErrorReporte.FUERA_DEL_AREA in ValidadorReporte.validarLugarYFecha(completo.copy(ubicacion = Datos.SANTIAGO), Datos.AREA, ahora))
-        assertTrue(ValidadorReporte.dentroDelArea(-34.68, -71.02, Datos.AREA))   // Puente Negro, comuna de San Fernando
+        assertTrue(ValidadorReporte.dentroDelArea(-34.60, -70.95, Datos.AREA))   // a unos 4 km de la Plaza de Armas
+        assertFalse(ValidadorReporte.dentroDelArea(-34.68, -71.02, Datos.AREA))  // Puente Negro: fuera de los 10 km
         assertFalse(ValidadorReporte.dentroDelArea(-33.45, -70.67, Datos.AREA))
+    }
+
+    @Test fun `el pin debe quedar a menos de 3 km de quien publica`() {
+        val yo = cl.entrepatitas.app.domain.modelo.Coordenada(-34.5855, -70.9890)
+        val cerca = completo.copy(ubicacion = cl.entrepatitas.app.domain.modelo.Coordenada(-34.5900, -70.9800))
+        val lejos = completo.copy(ubicacion = cl.entrepatitas.app.domain.modelo.Coordenada(-34.6400, -70.9890))
+        assertFalse(ErrorReporte.LEJOS_DE_TI in ValidadorReporte.validarLugarYFecha(cerca, Datos.AREA, ahora, yo))
+        assertTrue(ErrorReporte.LEJOS_DE_TI in ValidadorReporte.validarLugarYFecha(lejos, Datos.AREA, ahora, yo))
+        assertFalse(ErrorReporte.LEJOS_DE_TI in ValidadorReporte.validarLugarYFecha(lejos, Datos.AREA, ahora))
     }
 
     @Test fun `raza debe corresponder a la especie`() {

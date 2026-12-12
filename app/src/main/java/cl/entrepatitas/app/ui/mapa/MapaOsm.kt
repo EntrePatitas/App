@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +111,10 @@ fun MapaOsm(
     radioBusquedaM: Int? = null,
     miUbicacion: Coordenada? = null,
     area: AreaServicio? = null,
+    /** Si se indica, el mapa no deja salir de este círculo (el centro queda dentro). */
+    limite: AreaServicio? = null,
+    /** Mapa solo de consulta: no responde a gestos. */
+    bloqueado: Boolean = false,
     alSeleccionar: (Reporte) -> Unit = {},
     alTocarMapa: () -> Unit = {},
     alMoverse: (Coordenada) -> Unit = {},
@@ -149,6 +154,19 @@ fun MapaOsm(
         }
     }
 
+    LaunchedEffect(limite) {
+        val l = limite ?: return@LaunchedEffect
+        val dLat = l.radioM / 111_320.0
+        val dLng = l.radioM / (111_320.0 * kotlin.math.cos(Math.toRadians(l.centro.lat)))
+        mapa.setScrollableAreaLimitLatitude(l.centro.lat + dLat, l.centro.lat - dLat, 0)
+        mapa.setScrollableAreaLimitLongitude(l.centro.lng - dLng, l.centro.lng + dLng, 0)
+        mapa.minZoomLevel = when {
+            l.radioM <= 3_000 -> 13.0
+            l.radioM <= 10_000 -> 11.0
+            else -> 9.0
+        }
+    }
+
     DisposableEffect(ciclo, mapa) {
         estado.vista = mapa
         val observador = LifecycleEventObserver { _, evento ->
@@ -172,6 +190,7 @@ fun MapaOsm(
         AndroidView(
             factory = { mapa },
             update = { vista ->
+                vista.setOnTouchListener(if (bloqueado) android.view.View.OnTouchListener { _, _ -> true } else null)
                 // Tema oscuro adaptado (no invertido sin más): tonos azulados y contraste reducido.
                 vista.overlayManager.tilesOverlay.setColorFilter(if (estados.esOscuro) FILTRO_OSCURO else null)
                 vista.overlays.clear()

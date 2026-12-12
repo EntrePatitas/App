@@ -60,8 +60,8 @@ class CatalogoRepositoryImpl(private val supabase: SupabaseClient) : CatalogoRep
     }
 
     companion object {
-        /** Círculo de 41 km que contiene la comuna de San Fernando (tabla area_servicio). */
-        val AREA_SERVICIO = AreaServicio(Coordenada(-34.75, -70.67), 41_000)
+        /** Área de servicio: 10 km desde la Plaza de Armas de San Fernando (tabla area_servicio). */
+        val AREA_SERVICIO = AreaServicio(Coordenada(-34.5855, -70.9890), 10_000)
 
         /** Plaza de Armas de San Fernando: centro del mapa si no hay ubicación. */
         val CENTRO_CIUDAD = Coordenada(-34.5855, -70.9890)

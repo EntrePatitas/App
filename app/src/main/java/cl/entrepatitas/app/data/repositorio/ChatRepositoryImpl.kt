@@ -36,6 +36,12 @@ class ChatRepositoryImpl(private val supabase: SupabaseClient) : ChatRepository 
 
     override suspend fun obtener(id: String): Conversacion? = listar().firstOrNull { it.id == id }
 
+    override suspend fun responderEntrega(coincidenciaId: String, confirma: Boolean): String? =
+        supabase.postgrest.rpc("responder_entrega", buildJsonObject {
+            put("p_id", coincidenciaId)
+            put("p_confirma", confirma)
+        }).data.trim().trim('"').takeIf { it.isNotEmpty() && it != "null" }
+
     override suspend fun mensajes(conversacionId: String): List<Mensaje> =
         supabase.from("mensaje").select {
             filter { eq("conversacion_id", conversacionId) }

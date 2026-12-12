@@ -55,7 +55,8 @@ interface ReporteRepository {
     suspend fun publicar(id: String, borrador: BorradorReporte, fotos: List<ArchivoFoto>, alAvanzar: (Float) -> Unit = {}): String
     suspend fun editar(id: String, borrador: BorradorReporte, ubicacionCambiada: Boolean)
     suspend fun eliminar(reporte: Reporte)
-    suspend fun marcarReencontrado(id: String, coincidenciaId: String? = null)
+    /** Devuelve "ESPERANDO" si falta que la otra parte confirme la entrega. */
+    suspend fun marcarReencontrado(id: String, coincidenciaId: String? = null): String?
     suspend fun renovar(id: String): Instant
     suspend fun miUbicacionExacta(id: String): Coordenada?
     suspend fun denunciar(id: String, motivo: MotivoDenuncia, detalle: String?)
@@ -83,6 +84,8 @@ interface ChatRepository {
     fun nuevosMensajes(conversacionId: String): Flow<Mensaje>
     /** Emite al llegar un mensaje a cualquier conversación del usuario. */
     fun actividad(): Flow<Unit>
+    /** La otra parte marcó la entrega: se confirma o se indica que aún no ocurre. */
+    suspend fun responderEntrega(coincidenciaId: String, confirma: Boolean): String?
 }
 
 interface AdminRepository {

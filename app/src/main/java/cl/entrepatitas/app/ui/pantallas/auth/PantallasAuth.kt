@@ -1,5 +1,6 @@
 package cl.entrepatitas.app.ui.pantallas.auth
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,6 +96,8 @@ private fun coloresCampoAfiche() = OutlinedTextFieldDefaults.colors(
 private fun BotonGoogle(vm: AuthViewModel, cargando: Boolean) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
+    val estado by vm.estado.collectAsStateWithLifecycle()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
     OutlinedButton(
         onClick = {
             vm.empezarGoogle()
@@ -116,6 +119,13 @@ private fun BotonGoogle(vm: AuthViewModel, cargando: Boolean) {
         else androidx.compose.foundation.Image(painterResource(R.drawable.ic_google), null, Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Text("Continuar con Google", style = MaterialTheme.typography.labelLarge)
+    }
+    if (estado.ofrecerNavegador && !cargando) {
+        TextButton(onClick = { vm.conGoogleEnNavegador() }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("¿No pudiste entrar? Continuar con Google en el navegador", color = Tinta,
+                style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
     }
 }
 

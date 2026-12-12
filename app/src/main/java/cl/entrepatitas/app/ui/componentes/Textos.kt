@@ -106,3 +106,9 @@ object Textos {
 
     fun distancia(metros: Int): String = cl.entrepatitas.app.domain.util.Haversine.formatear(metros.toDouble())
 }
+
+/** Mensaje tras marcar un reporte como reencontrado o devuelto, según lo que respondió el servidor. */
+fun mensajeEntrega(resultado: String?): String = when (resultado) {
+    "ESPERANDO" -> "Listo. Cerramos tu reporte y le pedimos a la otra persona que confirme la entrega."
+    else -> "¡Qué buena noticia! El reporte quedó cerrado."
+}

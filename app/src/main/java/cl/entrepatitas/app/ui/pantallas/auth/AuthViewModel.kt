@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 data class EstadoAuth(
     val cargando: Boolean = false,
     val cargandoGoogle: Boolean = false,
+    /** El selector de Google se cerró sin cuenta: se ofrece continuar en el navegador. */
+    val ofrecerNavegador: Boolean = false,
     val error: String? = null,
 )
 
@@ -54,7 +56,9 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
     /** Alternativa si el teléfono no tiene cuentas de Google o falla el selector nativo. */
     fun conGoogleEnNavegador() = ejecutar(google = true, mantenerCargando = false) { auth.iniciarConGoogleEnNavegador() }
 
-    fun cancelarGoogle() = _estado.update { it.copy(cargandoGoogle = false) }
+    // Prueba QA: el selector aparecía pero no dejaba entrar (si la app no está registrada en
+    // Google, el selector se cierra como si se hubiera cancelado). Se ofrece el navegador.
+    fun cancelarGoogle() = _estado.update { it.copy(cargandoGoogle = false, ofrecerNavegador = true) }
 
     private fun ejecutar(google: Boolean = false, mantenerCargando: Boolean = true, accion: suspend () -> Unit) {
         viewModelScope.launch {

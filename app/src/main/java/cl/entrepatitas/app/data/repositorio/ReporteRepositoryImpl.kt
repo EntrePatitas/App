@@ -158,12 +158,11 @@ class ReporteRepositoryImpl(private val supabase: SupabaseClient) : ReporteRepos
         supabase.from("reporte").delete { filter { eq("id", reporte.id) } }
     }
 
-    override suspend fun marcarReencontrado(id: String, coincidenciaId: String?) {
+    override suspend fun marcarReencontrado(id: String, coincidenciaId: String?): String? =
         supabase.postgrest.rpc("marcar_reencontrado", buildJsonObject {
             put("p_reporte_id", id)
             put("p_coincidencia_id", coincidenciaId)
-        })
-    }
+        }).data.trim().trim('"').takeIf { it.isNotEmpty() && it != "null" }
 
     override suspend fun renovar(id: String): Instant {
         val respuesta = supabase.postgrest.rpc("renovar_reporte", buildJsonObject { put("p_reporte_id", id) })

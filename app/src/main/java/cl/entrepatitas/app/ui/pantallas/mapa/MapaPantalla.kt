@@ -56,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import cl.entrepatitas.app.data.repositorio.CatalogoRepositoryImpl
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -150,7 +151,10 @@ fun MapaPantalla(
     }
     LaunchedEffect(e.filtros.radioKm) { mapa.moverA(e.centroBusqueda, mapa.zoomParaRadio(e.filtros.radioKm)) }
 
-    val lejos = Haversine.distanciaM(centroVisible, e.centroBusqueda) > e.filtros.radioKm * 1000 * 0.4
+    // «Buscar en esta zona» solo aparece dentro del área de servicio de San Fernando.
+    val area = CatalogoRepositoryImpl.AREA_SERVICIO
+    val lejos = Haversine.distanciaM(centroVisible, e.centroBusqueda) > e.filtros.radioKm * 1000 * 0.4 &&
+        Haversine.distanciaM(centroVisible, area.centro) <= area.radioM
 
     Box(Modifier.fillMaxSize()) {
         if (!e.enLista) {
@@ -162,6 +166,7 @@ fun MapaPantalla(
                 centroBusqueda = e.centroBusqueda,
                 radioBusquedaM = e.filtros.radioKm * 1000,
                 miUbicacion = e.miUbicacion,
+                limite = CatalogoRepositoryImpl.AREA_SERVICIO,
                 alSeleccionar = { vm.seleccionar(it.id) },
                 alTocarMapa = { vm.seleccionar(null) },
                 alMoverse = { centroVisible = it },

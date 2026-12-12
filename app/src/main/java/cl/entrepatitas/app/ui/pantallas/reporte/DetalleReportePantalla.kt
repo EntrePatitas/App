@@ -113,7 +113,7 @@ fun DetalleReportePantalla(
         "denunciar" -> DialogoDenuncia({ dialogo = null }) { m, d -> vm.denunciar(m, d); dialogo = null }
         "reencontrado" -> Confirmar(
             "¿Marcar como ${if (r?.clase == ClaseReporte.PERDIDA) "reencontrada" else "devuelto"}?",
-            "El reporte dejará de mostrarse en el mapa y de buscar coincidencias.",
+            "El reporte dejará de mostrarse en el mapa y de buscar coincidencias. Si coordinaste la entrega por chat, le pediremos a la otra persona que la confirme.",
             "Marcar", { dialogo = null },
         ) { vm.marcarReencontrado(); dialogo = null }
         "renovar" -> Confirmar(

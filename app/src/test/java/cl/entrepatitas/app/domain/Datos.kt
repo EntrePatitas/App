@@ -9,7 +9,7 @@ import cl.entrepatitas.app.domain.modelo.Sinonimo
 
 /** Datos de prueba con los mismos valores que los catálogos de la base de datos. */
 object Datos {
-    val AREA = AreaServicio(Coordenada(-34.75, -70.67), 41_000)
+    val AREA = AreaServicio(Coordenada(-34.5855, -70.9890), 10_000)
     val PLAZA_SAN_FERNANDO = Coordenada(-34.5855, -70.9890)
     val SANTIAGO = Coordenada(-33.4489, -70.6693)
 

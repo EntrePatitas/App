@@ -1,5 +1,6 @@
 package cl.entrepatitas.app.ui.pantallas.reporte
 
+import cl.entrepatitas.app.ui.componentes.mensajeEntrega
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.entrepatitas.app.data.dispositivo.ProveedorUbicacion
@@ -64,7 +65,7 @@ class DetalleReporteViewModel(
         _estado.update { it.copy(procesando = true) }
         try {
             bloque()
-            _estado.update { it.copy(procesando = false, mensaje = exito) }
+            _estado.update { it.copy(procesando = false, mensaje = exito ?: it.mensaje) }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             _estado.update { it.copy(procesando = false, mensaje = Errores.mensaje(e)) }
@@ -76,8 +77,9 @@ class DetalleReporteViewModel(
         _estado.update { it.copy(yaDenunciado = true) }
     }
 
-    fun marcarReencontrado() = accion("¡Qué buena noticia! El reporte quedó cerrado.") {
-        reportes.marcarReencontrado(id)
+    fun marcarReencontrado() = accion(null) {
+        val resultado = reportes.marcarReencontrado(id)
+        _estado.update { it.copy(mensaje = mensajeEntrega(resultado)) }
         recargarSilencioso()
     }
 

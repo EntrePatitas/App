@@ -109,6 +109,10 @@ data class Conversacion(
     val ultimoMensaje: String?,
     val ultimoEnviadoEn: Instant?,
     val ultimoEsMio: Boolean,
+    /** Cuándo marqué la entrega (dueño: «la recuperé»; quien la encontró: «la entregué»). */
+    val entregaMia: Instant? = null,
+    /** Cuándo la marcó la otra parte: si yo no lo he hecho, me toca confirmar. */
+    val entregaOtro: Instant? = null,
 )
 
 data class Mensaje(

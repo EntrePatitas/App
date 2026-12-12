@@ -247,15 +247,19 @@ def match_y_chat(a: Usuario, b: Usuario, c: Usuario):
 
     otro = publicar(c, "HALLAZGO", lat - 0.001, lng, responsable=True)
     c_otro = coincidencia(perdida, otro)
-    a.rpc("marcar_reencontrado", p_reporte_id=perdida, p_coincidencia_id=c1["id"])
+    primero = a.rpc("marcar_reencontrado", p_reporte_id=perdida, p_coincidencia_id=c1["id"])
+    pendiente = sql(f"select estado from public.reporte where id = '{hallazgo}'")[0]["estado"]
+    registrar("PA-23a", "RF-09", "El dueño marca la entrega", "Espera la confirmación de quien la encontró",
+              primero == "ESPERANDO" and pendiente == "ACTIVO", f"respuesta {primero}; hallazgo {pendiente}")
+    segundo = b.rpc("responder_entrega", p_id=c1["id"], p_confirma=True)
     est = sql(f"select (select estado from public.reporte where id = '{perdida}') as p, "
               f"(select estado from public.reporte where id = '{hallazgo}') as h, "
               f"(select estado from public.coincidencia where id = '{c_otro['id']}') as otra, "
               f"(select cerrada_en is not null from public.conversacion where id = '{conversacion}') as chat_cerrado"
               if c_otro else "select 1")[0]
-    registrar("PA-23", "RF-09", "Marcar la mascota como reencontrada",
+    registrar("PA-23", "RF-09", "Quien la encontró confirma la entrega",
               "Cierra ambos reportes y el chat, y descarta las demás coincidencias",
-              bool(c_otro) and est.get("p") == "REENCONTRADO" and est.get("h") == "REENCONTRADO"
+              segundo == "COMPLETA" and bool(c_otro) and est.get("p") == "REENCONTRADO" and est.get("h") == "REENCONTRADO"
               and est.get("otra") == "DESCARTADA" and est.get("chat_cerrado") is True,
               f"pérdida {est.get('p')}, hallazgo {est.get('h')}, otra coincidencia {est.get('otra')}, "
               f"chat cerrado {est.get('chat_cerrado')}")

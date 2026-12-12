@@ -180,7 +180,7 @@ fun PerfilPantalla(
         ) { vm.renovar(r); confirmarReporte = null }
         else Confirmar(
             "¿Marcar como ${if (r.clase == ClaseReporte.PERDIDA) "reencontrada" else "devuelto"}?",
-            "El reporte dejará de mostrarse en el mapa y de buscar coincidencias.", "Marcar", { confirmarReporte = null },
+            "El reporte dejará de mostrarse en el mapa y de buscar coincidencias. Si coordinaste la entrega por chat, le pediremos a la otra persona que la confirme.", "Marcar", { confirmarReporte = null },
         ) { vm.reencontrado(r); confirmarReporte = null }
     }
 

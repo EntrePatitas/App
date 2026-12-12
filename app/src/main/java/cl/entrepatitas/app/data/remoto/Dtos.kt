@@ -174,6 +174,8 @@ data class ConversacionDto(
     @SerialName("ultimo_mensaje") val ultimoMensaje: String? = null,
     @SerialName("ultimo_enviado_en") val ultimoEnviadoEn: String? = null,
     @SerialName("ultimo_es_mio") val ultimoEsMio: Boolean? = null,
+    @SerialName("entrega_mia") val entregaMia: String? = null,
+    @SerialName("entrega_otro") val entregaOtro: String? = null,
 ) {
     fun aDominio() = Conversacion(
         id = id,
@@ -190,6 +192,8 @@ data class ConversacionDto(
         ultimoMensaje = ultimoMensaje,
         ultimoEnviadoEn = instanteONulo(ultimoEnviadoEn),
         ultimoEsMio = ultimoEsMio == true,
+        entregaMia = instanteONulo(entregaMia),
+        entregaOtro = instanteONulo(entregaOtro),
     )
 }
 
