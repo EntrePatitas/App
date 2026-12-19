@@ -2,7 +2,7 @@
 
 Ejecución: 2026-12-12 15:19 UTC, contra el proyecto de Supabase de EntrePatitas. Cada caso reproduce, con las mismas llamadas que hace la aplicación, un criterio de aceptación de las historias de usuario y requerimientos del Informe 2. Las cuentas y los datos se crean al inicio y se eliminan al terminar.
 
-**Resultado: 37 de 37 casos aprobados.**
+**Resultado: 36 de 36 casos aprobados.** El caso PA-23 se verifica en dos pasos (PA-23a y PA-23).
 
 Script: `pruebas/backend/pruebas_aceptacion.py`.
 
